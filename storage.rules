@@ -1,15 +1,23 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Selfie de referência: o aluno só envia a própria foto, uma vez (não pode sobrescrever);
-    // o professor pode remover para resetar o cadastro facial.
-    match /faces/{uid}.jpg {
+    function ehProfessor() {
+      return request.auth != null
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'professor';
+    }
+
+    // Selfie de referência (faces/{uid}.jpg). O Storage não aceita sufixo dentro de uma variável
+    // de caminho, então capturamos o nome inteiro do arquivo e comparamos com o uid logado.
+    // O aluno só envia a própria foto, uma única vez (não há "update", logo não sobrescreve);
+    // apenas o professor pode apagar para resetar o cadastro facial.
+    match /faces/{nomeDoArquivo} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid == uid
+      allow create: if request.auth != null
+        && resource == null
+        && nomeDoArquivo == request.auth.uid + '.jpg'
         && request.resource.size < 3 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
-      allow delete: if request.auth != null
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'professor';
+      allow delete: if ehProfessor();
     }
   }
 }
