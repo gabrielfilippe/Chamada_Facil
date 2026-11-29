@@ -1,7 +1,7 @@
 import { getApp, getApps, initializeApp, FirebaseApp, FirebaseOptions } from 'firebase/app';
-import { getAuth, initializeAuth, getReactNativePersistence, Auth } from 'firebase/auth';
-import { getFirestore, Firestore } from 'firebase/firestore';
-import { getStorage, FirebaseStorage } from 'firebase/storage';
+import { connectAuthEmulator, getAuth, initializeAuth, getReactNativePersistence, Auth } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore, Firestore } from 'firebase/firestore';
+import { connectStorageEmulator, getStorage, FirebaseStorage } from 'firebase/storage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // As chaves vêm de variáveis EXPO_PUBLIC_* (arquivo .env, ignorado pelo git). Elas não são
@@ -44,8 +44,38 @@ function obterAutenticacao(aplicativo: FirebaseApp): Auth {
   }
 }
 
-const aplicativoFirebase = obterAplicativoFirebase();
+const PORTA_AUTH_EMULADOR = 9099;
+const PORTA_FIRESTORE_EMULADOR = 8080;
+const PORTA_STORAGE_EMULADOR = 9199;
 
-export const autenticacao: Auth = obterAutenticacao(aplicativoFirebase);
-export const bancoDeDados: Firestore = getFirestore(aplicativoFirebase);
-export const armazenamento: FirebaseStorage = getStorage(aplicativoFirebase);
+function emuladoresEstaoAtivos(): boolean {
+  return process.env.EXPO_PUBLIC_USAR_EMULADORES === 'true';
+}
+
+// Em desenvolvimento a equipe usa os emuladores do Docker (sem custo e sem mexer em dados
+// reais). O celular precisa acessar o computador pela rede, então o endereço vem do .env.
+function conectarAosEmuladores(autenticacaoFirebase: Auth, banco: Firestore, armazenamentoFirebase: FirebaseStorage): void {
+  const enderecoDoComputador = lerVariavelObrigatoria('EXPO_PUBLIC_EMULADOR_HOST', process.env.EXPO_PUBLIC_EMULADOR_HOST);
+  connectAuthEmulator(autenticacaoFirebase, `http://${enderecoDoComputador}:${PORTA_AUTH_EMULADOR}`, { disableWarnings: true });
+  connectFirestoreEmulator(banco, enderecoDoComputador, PORTA_FIRESTORE_EMULADOR);
+  connectStorageEmulator(armazenamentoFirebase, enderecoDoComputador, PORTA_STORAGE_EMULADOR);
+}
+
+function inicializarServicos() {
+  const aplicativo = obterAplicativoFirebase();
+  const servicos = {
+    autenticacao: obterAutenticacao(aplicativo),
+    bancoDeDados: getFirestore(aplicativo),
+    armazenamento: getStorage(aplicativo),
+  };
+  if (emuladoresEstaoAtivos()) {
+    conectarAosEmuladores(servicos.autenticacao, servicos.bancoDeDados, servicos.armazenamento);
+  }
+  return servicos;
+}
+
+const servicosFirebase = inicializarServicos();
+
+export const autenticacao: Auth = servicosFirebase.autenticacao;
+export const bancoDeDados: Firestore = servicosFirebase.bancoDeDados;
+export const armazenamento: FirebaseStorage = servicosFirebase.armazenamento;

@@ -4,7 +4,6 @@
 .firebaserc
 
 # Firebase Hosting
-/firebase.json
 *.cache
 hosting/.cache
 
@@ -26,9 +25,15 @@ yarn-error.log*
 
 # Environment files (local configs)
 /.env.*
+# O modelo de variáveis precisa ir para o git: é ele que a outra máquina copia para criar o .env
+!/.env.example
 
 # Expo / Node
 node_modules/
 .expo/
 dist/
 .env
+# Projetos nativos gerados pelo `expo prebuild` e APKs gerados pelo Docker
+/android/
+/ios/
+/build/

@@ -1,0 +1,80 @@
+# Uso rápido (detalhes no README.md):
+#   docker compose up emuladores        -> Firebase local (Auth, Firestore, Storage)
+#   docker compose up app               -> servidor Metro do Expo
+#   docker compose run --rm testes      -> testes unitários + testes das regras de segurança
+name: chamada-facil
+
+x-base: &base
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  env_file:
+    - path: .env
+      required: false
+  working_dir: /app
+
+services:
+  emuladores:
+    <<: *base
+    command: firebase emulators:start --project demo-chamada-facil --import=/dados-emuladores --export-on-exit=/dados-emuladores
+    ports:
+      - "4000:4000"
+      - "8080:8080"
+      - "9099:9099"
+      - "9199:9199"
+    # As regras e o firebase.json são montados do host: editar um .rules e reiniciar o serviço
+    # já basta, sem precisar reconstruir a imagem.
+    volumes:
+      - ./firebase.json:/app/firebase.json:ro
+      - ./firestore.rules:/app/firestore.rules:ro
+      - ./firestore.indexes.json:/app/firestore.indexes.json:ro
+      - ./storage.rules:/app/storage.rules:ro
+      # Cache dos .jar dos emuladores (evita baixar de novo) e dados persistidos entre execuções.
+      - cache-firebase:/root/.cache/firebase
+      - dados-emuladores:/dados-emuladores
+
+  app:
+    <<: *base
+    command: npx expo start --dev-client --lan
+    ports:
+      - "8081:8081"
+    environment:
+      CI: "false"
+      # O Metro anuncia ao celular o IP do computador (o mesmo usado para os emuladores). Fica
+      # aqui, e não no .env, porque o Expo recusa essa variável em arquivos .env comuns.
+      REACT_NATIVE_PACKAGER_HOSTNAME: ${EXPO_PUBLIC_EMULADOR_HOST:-localhost}
+      EXPO_NO_TELEMETRY: "1"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    stdin_open: true
+    tty: true
+
+  testes:
+    <<: *base
+    command: npm run test
+    profiles: ["testes"]
+    # Código, testes e regras vêm do host: rodar os testes de novo não exige reconstruir a imagem.
+    volumes:
+      - ./src:/app/src:ro
+      - ./tests:/app/tests:ro
+      - ./firebase.json:/app/firebase.json:ro
+      - ./firestore.rules:/app/firestore.rules:ro
+      - ./firestore.indexes.json:/app/firestore.indexes.json:ro
+      - ./storage.rules:/app/storage.rules:ro
+      - cache-firebase:/root/.cache/firebase
+
+  # Gera o APK de desenvolvimento (demora na primeira vez): docker compose run --rm apk
+  apk:
+    build:
+      context: .
+      dockerfile: docker/apk.Dockerfile
+    profiles: ["apk"]
+    volumes:
+      - ./build:/saida
+      - cache-gradle:/root/.gradle
+
+volumes:
+  cache-gradle:
+  cache-firebase:
+  dados-emuladores:
