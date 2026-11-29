@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Chamada Fácil",
+    "slug": "chamada-facil",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O Chamada Fácil usa sua localização para confirmar que você está em sala de aula."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O Chamada Fácil usa a câmera para reconhecer seu rosto e registrar sua presença."
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function estaLogado() {
+      return request.auth != null;
+    }
+
+    function papelDe(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    }
+
+    function ehProfessor() {
+      return estaLogado() && papelDe(request.auth.uid) == 'professor';
+    }
+
+    function ehDonoDaDisciplina(disciplinaId) {
+      return ehProfessor()
+        && get(/databases/$(database)/documents/disciplinas/$(disciplinaId)).data.professorId == request.auth.uid;
+    }
+
+    // Usuários: cada um lê e cria o próprio perfil. O aluno NÃO pode alterar a foto facial
+    // depois de salva (evita trocar a selfie pela de um colega); só o professor reseta.
+    match /users/{uid} {
+      allow read: if estaLogado();
+      allow create: if estaLogado() && request.auth.uid == uid
+        && request.resource.data.role in ['aluno', 'professor'];
+      allow update: if estaLogado() && (
+        (request.auth.uid == uid
+          && resource.data.faceRegistered == false
+          && request.resource.data.role == resource.data.role)
+        || ehProfessor()
+      );
+    }
+
+    // Disciplinas: o professor dono faz o CRUD. O aluno só entra (adiciona o próprio uid
+    // em alunosIds) enquanto as inscrições estiverem abertas.
+    match /disciplinas/{disciplinaId} {
+      allow read: if estaLogado();
+      allow create: if ehProfessor() && request.resource.data.professorId == request.auth.uid;
+      allow update: if ehDonoDaDisciplina(disciplinaId) || (
+        estaLogado()
+        && resource.data.inscricoesAbertas == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alunosIds'])
+        && request.resource.data.alunosIds.hasAll(resource.data.alunosIds)
+        && request.resource.data.alunosIds.size() == resource.data.alunosIds.size() + 1
+        && request.auth.uid in request.resource.data.alunosIds
+      );
+      allow delete: if ehDonoDaDisciplina(disciplinaId);
+    }
+
+    // Sessões de chamada: apenas o professor dono abre, encerra, edita e exclui.
+    match /sessoes_chamada/{sessaoId} {
+      allow read: if estaLogado();
+      allow create: if ehDonoDaDisciplina(request.resource.data.disciplinaId)
+        && request.resource.data.professorId == request.auth.uid;
+      allow update, delete: if ehDonoDaDisciplina(resource.data.disciplinaId);
+    }
+
+    // Registros de presença: o aluno só cria o próprio registro como 'presente' e o professor
+    // dono da disciplina gerencia todos. O ID composto sessao_aluno impede duplicidade.
+    match /registros_presenca/{registroId} {
+      allow read: if estaLogado();
+      allow create: if estaLogado() && (
+        ehDonoDaDisciplina(request.resource.data.disciplinaId)
+        || (request.resource.data.alunoId == request.auth.uid
+            && request.resource.data.status == 'presente'
+            && request.resource.data.metodo == 'facial_gps'
+            && registroId == request.resource.data.sessaoId + '_' + request.auth.uid)
+      );
+      allow update, delete: if ehDonoDaDisciplina(resource.data.disciplinaId);
+    }
+  }
+}
