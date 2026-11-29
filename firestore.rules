@@ -66,6 +66,7 @@ service cloud.firestore {
         || (request.resource.data.alunoId == request.auth.uid
             && request.resource.data.status == 'presente'
             && request.resource.data.metodo == 'facial_gps'
+            && get(/databases/$(database)/documents/sessoes_chamada/$(request.resource.data.sessaoId)).data.status == 'aberta'
             && registroId == request.resource.data.sessaoId + '_' + request.auth.uid)
       );
       allow update, delete: if ehDonoDaDisciplina(resource.data.disciplinaId);
