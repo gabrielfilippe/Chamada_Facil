@@ -14,5 +14,3 @@ export const cores = {
   bordaSutil: '#dee2e6',
   sombra: '#000000',
 } as const;
-
-export type NomeCor = keyof typeof cores;

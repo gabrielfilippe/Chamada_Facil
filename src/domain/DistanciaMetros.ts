@@ -8,7 +8,3 @@ export function criarDistanciaMetros(valor: number): DistanciaMetros {
   }
   return valor as DistanciaMetros;
 }
-
-export function estaDentroDoRaio(distancia: DistanciaMetros, raio: DistanciaMetros): boolean {
-  return distancia <= raio;
-}

@@ -4,8 +4,7 @@ Aplicativo mobile (React Native + Expo + TypeScript + Firebase) de controle de f
 **geolocalização (geofencing)**, **reconhecimento facial com prova de vida** e **painel do professor**
 com CRUD de disciplinas, alunos e histórico de chamadas.
 
-> O protótipo visual está em [`chamada-facil-mockup.html`](chamada-facil-mockup.html).
->
+
 > **Vai configurar em outro computador?** Siga [`docs/CONFIGURAR-OUTRA-MAQUINA.md`](docs/CONFIGURAR-OUTRA-MAQUINA.md):
 > passo a passo completo (Windows/WSL, Linux, macOS), cabo USB, uso sem cabo e problemas conhecidos.
 
@@ -33,24 +32,27 @@ Tudo roda em contêineres Docker, então a única instalação necessária no co
 | `emuladores` | Firebase local: Authentication, Firestore e Storage, com as regras de segurança do projeto | 4000 (painel), 8080, 9099, 9199 |
 | `app` | Servidor Metro do Expo (entrega o código JavaScript ao celular) | 8081 |
 | `testes` *(perfil `testes`)* | Verificação de tipos, testes unitários e testes das regras de segurança | — |
-| `apk` *(perfil `apk`)* | Compila o APK do aplicativo de desenvolvimento (development build) | — |
+| `apk` *(perfil `apk`)* | Compila o APK de debug do aplicativo | — |
 
 Por que um APK próprio? O reconhecimento facial usa o módulo nativo `@react-native-ml-kit/face-detection`,
-que **não funciona no Expo Go**. É preciso instalar um *development build* uma única vez no celular; depois disso,
+que **não funciona no Expo Go**. É preciso instalar o APK uma única vez no celular; depois disso,
 o código JavaScript é atualizado ao vivo pelo Metro, sem recompilar.
 
 ```
- Celular (APK de desenvolvimento) ──Wi-Fi──► Computador
-                                              ├─ Metro (8081)        ← serviço `app`
-                                              └─ Emuladores Firebase ← serviço `emuladores`
+ Celular (APK de debug) ──cabo USB, Tailscale ou Wi-Fi──► Computador
+                                                           ├─ Metro (8081)        ← serviço `app`
+                                                           └─ Emuladores Firebase ← serviço `emuladores`
 ```
 
-> O celular e o computador **precisam estar na mesma rede Wi-Fi**.
+> **Importante:** o APK **não** é um *dev client* do Expo (não há tela "Enter URL manually" nem leitor de QR code).
+> Ele procura o Metro em `localhost:8081`. Com **cabo USB** isso funciona sozinho; **sem cabo** é preciso informar
+> o endereço do computador no menu de desenvolvedor do app (chacoalhar o celular). O passo a passo está em
+> [`docs/CONFIGURAR-OUTRA-MAQUINA.md`](docs/CONFIGURAR-OUTRA-MAQUINA.md).
 
 ## 2. Pré-requisitos
 
 - **Docker** 24+ com **Docker Compose v2** (`docker compose version`).
-  - Windows: Docker Desktop com WSL2. Rode os comandos dentro do terminal do WSL.
+  - Windows: Docker Desktop (aberto e rodando), no PowerShell ou no terminal do WSL.
   - Linux/macOS: Docker Engine ou Docker Desktop.
 - Um **celular Android** com a depuração USB ativada (ou um APK transferido por qualquer meio).
   O check-in usa câmera e GPS reais, então emulador não é recomendado.
@@ -71,11 +73,12 @@ cd Chamada_Facil
 
 | Modo | Quando usar | `EXPO_PUBLIC_EMULADOR_HOST` |
 |------|-------------|-----------------------------|
-| **Cabo USB** *(recomendado)* | Sempre funciona, inclusive no WSL e em redes com bloqueio | `localhost` |
-| **Wi-Fi** | Rede doméstica comum, sem WSL ou com WSL em modo espelhado | IP do computador (ex.: `192.168.0.10`) |
+| **Cabo USB** | Funciona em qualquer rede, inclusive no WSL | `localhost` |
+| **Sem cabo, Tailscale** *(testado)* | Qualquer rede, inclusive com bloqueio do roteador e dados móveis | IP `100.x.x.x` do computador no Tailscale |
+| **Sem cabo, Wi-Fi direto** | Só se o roteador não isolar os aparelhos | IP do computador (ex.: `192.168.0.10`) |
 
-O passo a passo completo de cada modo, **incluindo o uso sem cabo**, está em
-[`docs/CONFIGURAR-OUTRA-MAQUINA.md`](docs/CONFIGURAR-OUTRA-MAQUINA.md).
+O passo a passo completo de cada modo está em
+[`docs/CONFIGURAR-OUTRA-MAQUINA.md`](docs/CONFIGURAR-OUTRA-MAQUINA.md) (cabo na seção 4, **sem cabo na seção 5**).
 
 ### Passo 3 — Criar o arquivo `.env`
 
@@ -83,8 +86,9 @@ O passo a passo completo de cada modo, **incluindo o uso sem cabo**, está em
 cp .env.example .env
 ```
 
-O `.env.example` já vem pronto para o modo cabo USB (`EXPO_PUBLIC_EMULADOR_HOST=localhost`). Para usar o Wi-Fi,
-troque pelo IP do computador. Com emuladores, **não é necessário alterar mais nada**: as demais chaves podem ficar
+O `.env.example` já vem pronto para o modo cabo USB (`EXPO_PUBLIC_EMULADOR_HOST=localhost`). Para usar sem cabo,
+troque pelo IP do computador (Tailscale ou Wi-Fi). Depois de editar o `.env`, **recrie o Metro**
+(`docker compose up -d --force-recreate app`), pois ele embute as variáveis ao iniciar. Com emuladores, **não é necessário alterar mais nada**: as demais chaves podem ficar
 com os valores de exemplo (o projeto `demo-chamada-facil` só existe localmente).
 
 ### Passo 4 — Subir os emuladores do Firebase
@@ -119,18 +123,21 @@ Por padrão o APK é compilado só para celulares ARM (a grande maioria). Para e
 docker compose up app
 ```
 
-Aparecerá um QR code. Abra o aplicativo **Chamada Fácil** instalado no passo 5 e:
+O QR code que aparece **não serve** para este APK. Abra o aplicativo **Chamada Fácil** e conecte:
 
-- escaneie o QR code pela tela *"Enter URL manually"* / câmera do próprio app de desenvolvimento, **ou**
-- digite `http://<IP-DO-COMPUTADOR>:8081`.
+- **Com cabo:** rode `sh scripts/conectar-usb.sh` (seção abaixo) e abra o app: ele acha o Metro sozinho.
+- **Sem cabo:** o app mostra a tela vermelha *"Unable to load script"*. Toque em **DISMISS**, **chacoalhe o celular**,
+  vá em *Settings → Debug server host & port for device*, digite `IP_DO_COMPUTADOR:8081` e faça **Reload**.
+  Passo a passo completo (inclui Tailscale) em
+  [`docs/CONFIGURAR-OUTRA-MAQUINA.md`](docs/CONFIGURAR-OUTRA-MAQUINA.md#5-conectar-sem-cabo-tailscale).
 
 Pronto: o app carrega e fala com os emuladores. Ao salvar um arquivo em `src/`, o app recarrega sozinho.
 
-### Conectar pelo cabo USB *(recomendado no WSL ou se o celular não acessar pelo Wi-Fi)*
+### Conectar pelo cabo USB
 
-No WSL o celular muitas vezes não alcança o computador pela rede, e alguns roteadores bloqueiam a conversa
-entre aparelhos. O cabo USB dispensa a rede: o `adb reverse` faz o `localhost` do celular apontar para o
-`localhost` do computador.
+O cabo USB dispensa a rede: o `adb reverse` faz o `localhost` do celular apontar para o `localhost` do
+computador. Para o modo **sem cabo**, veja
+[`docs/CONFIGURAR-OUTRA-MAQUINA.md`](docs/CONFIGURAR-OUTRA-MAQUINA.md#5-conectar-sem-cabo-tailscale).
 
 1. **Instalar o adb no Windows** *(uma única vez)*. No PowerShell (não precisa ser administrador):
    ```powershell
@@ -147,8 +154,7 @@ entre aparelhos. O cabo USB dispensa a rede: o `adb reverse` faz o `localhost` d
    ```bash
    sh scripts/conectar-usb.sh
    ```
-5. **No celular**, abra o app *Chamada Fácil* e digite `http://localhost:8081`
-   (ou toque no servidor listado).
+5. **No celular**, abra o app *Chamada Fácil*: ele encontra o Metro em `localhost:8081` sozinho.
 
 Rode o passo 4 de novo sempre que desconectar o cabo ou reiniciar o celular.
 
@@ -251,7 +257,9 @@ Modelo de dados (Firestore): `users`, `disciplinas`, `sessoes_chamada` e `regist
 | Sintoma | Causa provável / solução |
 |---------|--------------------------|
 | App fecha ao abrir com `Variável de ambiente ... ausente` | Falta o `.env` (passo 3) ou ele está incompleto. Reinicie o Metro depois de editar. |
-| Celular não carrega o bundle / *"não é possível acessar o site"* | O celular não alcança o computador pela rede (comum no WSL e em roteadores com isolamento de clientes). Use o cabo USB: seção *Conectar pelo cabo USB*. |
+| Tela vermelha *"Unable to load script"* | O app procura o Metro em `localhost:8081`. Sem cabo, informe o endereço no menu de desenvolvedor (chacoalhar → *Settings → Debug server host*), ou use o cabo. Veja a seção 5 do guia em `docs/`. |
+| Celular: *"não é possível acessar o site"* ao testar `http://IP:8081/status` | O celular não alcança o computador pela rede (roteador com isolamento de clientes, WSL em rede interna). Use o **Tailscale** ou o cabo USB. |
+| Mudei o `.env` e nada mudou | O Metro embute as variáveis ao iniciar: `docker compose up -d --force-recreate app` e **Reload** no app. |
 | Login falha com `auth/network-request-failed` | O app não alcança os emuladores: confira IP, `docker compose ps` e firewall. |
 | `permission-denied` ao salvar | Regras mudaram e os emuladores não foram reiniciados: `docker compose restart emuladores`. |
 | Check-in diz *"Localização simulada detectada"* | Há um app de GPS falso ativo no Android (opção *Selecionar app de localização fictícia*). Desative-o. |
