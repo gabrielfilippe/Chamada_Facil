@@ -74,7 +74,7 @@ cd Chamada_Facil
 | Modo | Quando usar | `EXPO_PUBLIC_EMULADOR_HOST` |
 |------|-------------|-----------------------------|
 | **Cabo USB** | Funciona em qualquer rede, inclusive no WSL | `localhost` |
-| **Sem cabo, Tailscale** *(testado)* | Qualquer rede, inclusive com bloqueio do roteador e dados móveis | IP `100.x.x.x` do computador no Tailscale |
+| **Sem cabo, Tailscale** | Qualquer rede, inclusive com bloqueio do roteador e dados móveis | IP `100.x.x.x` do computador no Tailscale |
 | **Sem cabo, Wi-Fi direto** | Só se o roteador não isolar os aparelhos | IP do computador (ex.: `192.168.0.10`) |
 
 O passo a passo completo de cada modo está em
